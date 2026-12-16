@@ -463,7 +463,7 @@ const U = (t) => Date.parse(t.updated_at), S = (t) => Date.parse(t.started_at ||
 // Finished work older than a day goes neutral, so that live work stands out.
 function pstate(t) { const v = view(t); return (v === "done" || v === "failed") && Date.now() - U(t) > D ? "old" : v; }
 const isLive = (t) => ["needs_input", "running", "stale"].includes(pstate(t));
-const sName = (t) => t.prompt || t.title || t.source || "Untitled";
+const sName = (t) => t.topic || t.title || t.source || "Untitled";
 function short(ms) {
   const s = Math.max(0, (Date.now() - ms) / 1000);
   return s < 90 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d";
@@ -478,15 +478,19 @@ function sv(tag, attrs, text) {
 const HOME_RE = /^(?:[A-Za-z]:)?[\\/](?:Users|home)[\\/][^\\/]+[\\/]?$/;
 const base = (p) => (p || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop() || "";
 let homeNames = new Set();
-// Rows from before the folder was stored have only the folder's last name, in the title.
-const folderOf = (t) => t.cwd || (t.source === "claude-code" ? t.title || "" : "");
+// A Claude Code title is "<folder> - <topic>". Rows from before the folder was stored have the folder only there.
+function titleFolder(t) {
+  const title = t.title || "", tail = t.topic ? " - " + t.topic : "";
+  return tail && title.endsWith(tail) ? title.slice(0, -tail.length) : title;
+}
+const folderOf = (t) => t.cwd || (t.source === "claude-code" ? titleFolder(t) : "");
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function ruleHits(rule, t) {
   const m = (rule.match || "").trim().toLowerCase();
   if (!m) return false;
   if (rule.field === "folder") return folderOf(t).toLowerCase().includes(m);
   // Whole words only, so that "wan" does not match "want".
-  return new RegExp("(?<![\\w-])" + escRe(m) + "(?![\\w-])", "i").test([t.prompt, t.title].filter(Boolean).join(" "));
+  return new RegExp("(?<![\\w-])" + escRe(m) + "(?![\\w-])", "i").test([t.topic, t.title, t.prompt].filter(Boolean).join(" "));
 }
 function assign(t) {
   if (t.project_manual) return [t.project_manual, "set by you"];
@@ -725,14 +729,14 @@ function renderRulesPanel(gs) {
   if (!rules.length) listBox.append(el("div", "meta", "No rules yet."));
   for (const rule of rules) {
     const row = el("div", "rule"), txt = el("span"), rm = el("button", null, "Remove");
-    txt.append(rule.field === "folder" ? "Folder contains " : "Prompt or title has ", el("code", null, rule.match), " → ", el("strong", null, rule.project));
+    txt.append(rule.field === "folder" ? "Folder contains " : "Title or prompt has ", el("code", null, rule.match), " → ", el("strong", null, rule.project));
     rm.addEventListener("click", () => removeRule(rule.id));
     row.append(txt, rm);
     listBox.append(row);
   }
   const form = el("form", "rform"), field = el("select"), match = el("input"), proj = el("input"), dl = el("datalist");
   const hint = el("div", "meta"), err = el("div", "err"), add = el("button", "primary small", "Add rule");
-  field.append(new Option("Prompt or title has the words", "words"), new Option("Folder path contains", "folder"));
+  field.append(new Option("Title or prompt has the words", "words"), new Option("Folder path contains", "folder"));
   field.value = draft.field; match.value = draft.match; proj.value = draft.project;
   match.placeholder = "voice recorder"; proj.placeholder = "Voice Recorder Device";
   dl.id = "projList"; proj.setAttribute("list", "projList");
@@ -827,7 +831,7 @@ function demoTasks() {
       if (i === 1 && gi < 2) { status = "needs_input"; upd = now - 12 * M; st = now - 80 * M; summary = "Approve the next step."; }
       const id = `demo-${gi}-${i}`;
       m.set(id, { id, source: cwd ? "claude-code" : "scheduled", account: "personal", machine: cwd ? "desktop" : "cowork", session_id: id, cwd,
-        prompt: cwd ? names[i % names.length] : null, title: cwd ? base(cwd) : names[i % names.length], status, summary,
+        topic: cwd ? names[i % names.length] : null, title: cwd ? `${base(cwd)} - ${names[i % names.length]}` : names[i % names.length], status, summary,
         started_at: iso(st), updated_at: iso(upd), project: null, project_manual: null });
     }
   });
