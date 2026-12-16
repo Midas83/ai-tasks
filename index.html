@@ -18,14 +18,14 @@
   :root {
     --bg: #f3f5f8; --surface: #ffffff; --sunk: #e9edf2; --ink: #131a24; --muted: #5b6676; --faint: #8b95a4; --line: #dbe1e9;
     --accent: #3b4fd8;
-    --ok: #1f8a4c; --bad: #c8372d; --wait: #a86300; --run: #2463d6; --stale: #7f8a99;
+    --ok: #1f8a4c; --bad: #c8372d; --wait: #a86300; --run: #2463d6; --stale: #7f8a99; --old: #b4bcc8;
     --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #0d1117; --surface: #151b24; --sunk: #10151d; --ink: #e6ebf2; --muted: #95a1b2; --faint: #6c7789; --line: #263142;
-      --accent: #8b9bff; --ok: #4cc47f; --bad: #f0746c; --wait: #f0b04a; --run: #6ea3ff; --stale: #7d8899; color-scheme: dark;
+      --accent: #8b9bff; --ok: #4cc47f; --bad: #f0746c; --wait: #f0b04a; --run: #6ea3ff; --stale: #7d8899; --old: #47536a; color-scheme: dark;
     }
   }
   * { box-sizing: border-box; }
@@ -33,7 +33,7 @@
   button, select, input { font: inherit; color: inherit; }
   button { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  main { max-width: 980px; margin: 0 auto;
+  main { max-width: 1320px; margin: 0 auto;
     padding: 0 max(16px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
   .ghost { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px; font-size: 13.5px; }
   .ghost:hover { border-color: var(--faint); }
@@ -145,6 +145,72 @@
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .empty { color: var(--muted); padding: 18px 16px; font-size: 14px; }
 
+  /* projects: lanes / map / timeline, with a side panel for one project's sessions and the project rules */
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .pbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 30px 0 12px; }
+  .pbar h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; }
+  .pbar h3 span { font-weight: 400; text-transform: none; letter-spacing: 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); padding: 2px; gap: 2px; }
+  .seg button { border: 0; background: transparent; border-radius: 7px; padding: 5px 12px; font-size: 13.5px; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .unsorted { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; font-size: 14px;
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface)); border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .playout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+  .stage { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+  .s-needs_input { background: var(--wait); } .s-running { background: var(--run); } .s-done { background: var(--ok); }
+  .s-failed { background: var(--bad); } .s-stale { background: var(--stale); } .s-old { background: var(--old); }
+  .lanes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .lane { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+  .lane.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .lane.none { border-style: dashed; }
+  .lhead { width: 100%; border: 0; background: var(--sunk); text-align: left; padding: 10px 12px; display: grid; gap: 6px; }
+  .lhead .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .lhead strong { font-weight: 600; overflow-wrap: anywhere; }
+  .mix { display: flex; height: 4px; border-radius: 2px; overflow: hidden; background: var(--line); }
+  .mix i { display: block; height: 100%; }
+  .lrows { padding: 6px 12px 10px; }
+  .srow { display: flex; align-items: center; gap: 8px; font-size: 13.5px; padding: 4px 0; }
+  .srow .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .srow .a { font: 12px var(--mono); color: var(--faint); }
+  .more { font-size: 12.5px; color: var(--muted); padding-top: 4px; }
+  .mapwrap { position: relative; }
+  .mapwrap svg { display: block; width: 100%; height: auto; max-height: 680px; }
+  .hub { cursor: pointer; }
+  .hub text { font: 500 13px var(--sans); fill: var(--ink); }
+  .hub text.c { font: 12px var(--mono); fill: var(--muted); }
+  .hub line { stroke: var(--line); stroke-width: 1; }
+  .tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 12.5px; padding: 6px 9px; border-radius: 7px; max-width: 280px; z-index: 2; }
+  .tip small { display: block; opacity: .75; }
+  .tl { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 0 12px; align-items: center; }
+  .tl .name { border: 0; background: none; text-align: left; padding: 6px 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tl .name.sel { color: var(--accent); font-weight: 600; }
+  .tl .name small { color: var(--faint); font: 12px var(--mono); margin-left: 6px; }
+  .track { position: relative; border-top: 1px solid var(--line); background-image: linear-gradient(to right, var(--line) 1px, transparent 1px); }
+  .tbar { position: absolute; height: 8px; border-radius: 2px; min-width: 3px; }
+  .axis { position: relative; height: 20px; font: 11.5px var(--mono); color: var(--faint); }
+  .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .axis span:first-child { transform: none; } .axis span:last-child { transform: translateX(-100%); }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  .panel h4 { margin: 0 0 2px; font-size: 16px; font-weight: 600; }
+  .panel ol { margin: 8px 0 12px; padding-left: 20px; color: var(--muted); font-size: 13.5px; }
+  .ses { border-top: 1px dashed var(--line); padding: 9px 0; display: grid; gap: 4px; }
+  .ses .h { display: flex; gap: 8px; align-items: baseline; }
+  .ses .h strong { font-weight: 500; font-size: 14px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .ses p { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .ses .f { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .ses select, .rform select, .rform input { border: 1px solid var(--line); background: var(--surface); border-radius: 7px; padding: 4px 8px; font-size: 13px; min-width: 0; }
+  .via { font: 11.5px var(--mono); color: var(--faint); }
+  .rule { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px dashed var(--line); font-size: 13.5px; }
+  .rule code { font: 12.5px var(--mono); background: var(--sunk); padding: 1px 6px; border-radius: 5px; }
+  .rule button { border: 0; background: none; color: var(--muted); font-size: 13px; }
+  .rform { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .rform label { font-size: 12.5px; color: var(--muted); display: grid; gap: 3px; }
+  .err { color: var(--bad); font-size: 12.5px; min-height: 1em; }
+  .small { padding: 6px 12px; font-size: 13.5px; }
+  @media (max-width: 980px) { .playout { grid-template-columns: minmax(0, 1fr); } .panel { position: static; max-height: none; } }
+
   @media (max-width: 640px) {
     .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tile:nth-child(2) { border-right: 0; }
@@ -185,6 +251,23 @@
 
     <div class="strip" id="strip" role="group" aria-label="Filter by state"></div>
 
+    <div class="pbar">
+      <h3>Projects <span id="projCount"></span></h3>
+      <div class="tools">
+        <div class="seg" id="rangeSeg" role="group" aria-label="Time range"></div>
+        <div class="seg" id="viewSeg" role="group" aria-label="View"></div>
+        <button class="ghost" id="rulesBtn">Project rules</button>
+      </div>
+    </div>
+    <div class="unsorted" id="unsorted" hidden></div>
+    <div class="playout">
+      <section class="stage">
+        <div id="pview"></div>
+        <div class="legend" id="plegend" aria-hidden="true"></div>
+      </section>
+      <aside class="panel" id="panel" aria-label="Project details"></aside>
+    </div>
+
     <div class="sechead">
       <h3>Jobs <span id="jobCount"></span></h3>
       <div class="filters">
@@ -211,7 +294,7 @@
 const SUPABASE_URL = "https://nicvyxcysbbywxhdosrp.supabase.co";
 const SUPABASE_KEY = "sb_publishable_4Dwg-8c0k2HrWC_SoHNUnA_q4Y2flvm";
 const STALE_MINUTES = 60;   // a "running" task with no update for this long is shown as possibly stuck
-const LOAD_LIMIT = 500;     // enough rows for every job to show its run history
+const LOAD_LIMIT = 1000;    // enough rows for the project views to keep old sessions
 const TICKS = 14;           // runs shown per job in the health grid
 const FEED_LIMIT = 10;
 
@@ -357,8 +440,402 @@ function jobRow(j) {
   return wrap;
 }
 
+// ================= Projects: lanes / map / timeline =================
+// A session gets its project in this order: manual choice → project sent with the report → project rules
+// (top to bottom) → the folder name (Claude Code sessions outside the home folder) → "Unsorted".
+const H = 3600e3, NONE = "Unsorted";
+const DEMO = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("demo");
+const pref = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const VIEWS = [["lanes", "Lanes"], ["map", "Map"], ["timeline", "Timeline"]];
+const RANGES = [[1, "Hour"], [12, "12 hours"], [24, "Day"], [168, "Week"], [720, "30 days"], [0, "All"]]; // hours; 0 = no limit
+const PLABEL = { needs_input: "Needs you", running: "Running", stale: "No update 60m+", failed: "Failed", done: "Done", old: "Finished, older than 24h" };
+const PRANK = { needs_input: 0, failed: 1, stale: 2, running: 3, done: 4, old: 5 };
+const PCOLOR = { needs_input: "wait", running: "run", stale: "stale", failed: "bad", done: "ok", old: "old" };
+let pView = pref.get("ai.view", "lanes"), pRange = pref.get("ai.range", 168);
+let selected = null, panelMode = "project", forcePanel = true, panelErr = "", lastShown = [];
+let rules = [], rulesReady = false, rulesChannel = null;
+const draft = { field: "words", match: "", project: "" };
+
+const U = (t) => Date.parse(t.updated_at), S = (t) => Date.parse(t.started_at || t.updated_at);
+// Finished work older than a day goes neutral, so that live work stands out.
+function pstate(t) { const v = view(t); return (v === "done" || v === "failed") && Date.now() - U(t) > D ? "old" : v; }
+const isLive = (t) => ["needs_input", "running", "stale"].includes(pstate(t));
+const sName = (t) => t.prompt || t.title || t.source || "Untitled";
+function short(ms) {
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  return s < 90 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d";
+}
+function sv(tag, attrs, text) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+const HOME_RE = /^(?:[A-Za-z]:)?[\\/](?:Users|home)[\\/][^\\/]+[\\/]?$/;
+const base = (p) => (p || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop() || "";
+let homeNames = new Set();
+// Rows from before the folder was stored have only the folder's last name, in the title.
+const folderOf = (t) => t.cwd || (t.source === "claude-code" ? t.title || "" : "");
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function ruleHits(rule, t) {
+  const m = (rule.match || "").trim().toLowerCase();
+  if (!m) return false;
+  if (rule.field === "folder") return folderOf(t).toLowerCase().includes(m);
+  // Whole words only, so that "wan" does not match "want".
+  return new RegExp("(?<![\\w-])" + escRe(m) + "(?![\\w-])", "i").test([t.prompt, t.title].filter(Boolean).join(" "));
+}
+function assign(t) {
+  if (t.project_manual) return [t.project_manual, "set by you"];
+  if (t.project) return [t.project, "sent with the report"];
+  for (const r of rules) if (ruleHits(r, t)) return [r.project, `${r.field === "folder" ? "folder" : "words"} rule "${r.match}"`];
+  if (t.source === "claude-code") {
+    const f = base(folderOf(t)), home = t.cwd ? HOME_RE.test(t.cwd) : homeNames.has(f);
+    return f && f !== "claude-code" && !home ? [f, "folder name"] : [NONE, "home folder, no rule matched"];
+  }
+  if (t.source === "scheduled") return ["Scheduled tasks", "source"];
+  return [NONE, "no rule matched"];
+}
+function projGroups(shown) {
+  homeNames = new Set(shown.filter((t) => t.cwd && HOME_RE.test(t.cwd)).map((t) => base(t.cwd)));
+  const from = pRange ? Date.now() - pRange * H : 0, by = new Map();
+  let total = 0;
+  for (const t of shown) {
+    [t._p, t._via] = assign(t);
+    if (!isLive(t) && U(t) < from) continue;   // live sessions always show; finished ones show if they ended in the range
+    total++;
+    if (!by.has(t._p)) by.set(t._p, []);
+    by.get(t._p).push(t);
+  }
+  const gs = [...by].map(([project, list]) => {
+    list.sort((a, b) => PRANK[pstate(a)] - PRANK[pstate(b)] || U(b) - U(a));
+    return { project, list, active: list.filter(isLive).length, top: Math.min(...list.map((t) => PRANK[pstate(t)])), latest: Math.max(...list.map(U)) };
+  });
+  gs.sort((a, b) => (a.project === NONE) - (b.project === NONE) || a.top - b.top || b.latest - a.latest);
+  return { gs, total };
+}
+function act(fn) { return (...a) => { forcePanel = true; fn(...a); render(); }; }
+const pick = act((p) => { selected = selected === p && panelMode === "project" ? null : p; panelMode = "project"; });
+
+function renderLanes(gs) {
+  const wrap = el("div", "lanes");
+  for (const g of gs) {
+    const lane = el("article", "lane" + (g.project === selected ? " sel" : "") + (g.project === NONE ? " none" : ""));
+    const head = el("button", "lhead"), top = el("div", "top");
+    top.append(el("strong", null, g.project), el("span", "meta mono", `${g.active} active · ${g.list.length}`));
+    const mix = el("div", "mix");
+    for (const k of Object.keys(PRANK)) {
+      const n = g.list.filter((t) => pstate(t) === k).length;
+      if (!n) continue;
+      const i = el("i", "s-" + k);
+      i.style.width = (n / g.list.length * 100) + "%";
+      i.title = `${PLABEL[k]}: ${n}`;
+      mix.append(i);
+    }
+    head.append(top, mix);
+    head.addEventListener("click", () => pick(g.project));
+    const rows = el("div", "lrows");
+    for (const t of g.list.slice(0, 5)) {
+      const row = el("div", "srow"), d = el("i", "dot s-" + pstate(t));
+      d.title = PLABEL[pstate(t)];
+      row.append(d, el("span", "t", sName(t)), el("span", "a", short(U(t))));
+      rows.append(row);
+    }
+    if (g.list.length > 5) rows.append(el("div", "more", `+${g.list.length - 5} more sessions`));
+    lane.append(head, rows);
+    wrap.append(lane);
+  }
+  return wrap;
+}
+
+function renderMap(gs) {
+  const wrap = el("div", "mapwrap"), tip = el("div", "tip");
+  tip.hidden = true;
+  const GOLD = 2.39996, STEP = 8.2;
+  const cs = gs.map((g) => { const hub = 9 + Math.sqrt(g.list.length) * 1.5; return { g, hub, R: hub + 12 + STEP * Math.sqrt(g.list.length) + 8 }; })
+    .sort((a, b) => b.R - a.R);
+  // Place the hubs on a spiral, then push them apart until no two clusters overlap.
+  cs.forEach((c, i) => { const a = i * 2.4, d = i ? 150 + i * 42 : 0; c.x = Math.cos(a) * d; c.y = Math.sin(a) * d * 0.7; });
+  for (let it = 0; it < 500; it++) for (let i = 0; i < cs.length; i++) {
+    const a = cs[i];
+    a.x -= a.x * 0.008; a.y -= a.y * 0.02;
+    for (let j = i + 1; j < cs.length; j++) {
+      const b = cs[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, min = a.R + b.R + 30;
+      if (d < min) { const k = (min - d) / d / 2; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; }
+    }
+  }
+  const x0 = Math.min(...cs.map((c) => c.x - c.R)) - 12, x1 = Math.max(...cs.map((c) => c.x + c.R)) + 12;
+  const y0 = Math.min(...cs.map((c) => c.y - c.R)) - 12, y1 = Math.max(...cs.map((c) => c.y + c.R)) + 40;
+  const w = Math.max(x1 - x0, 640), padX = (w - (x1 - x0)) / 2;   // a lone cluster must not fill the stage
+  const svg = sv("svg", { viewBox: `${x0 - padX} ${y0} ${w} ${y1 - y0}`, role: "img", "aria-label": "Sessions grouped around project hubs" });
+  for (const c of cs) {
+    const g = sv("g", { class: "hub" });
+    if (selected && selected !== c.g.project) g.setAttribute("opacity", ".16");
+    const dots = [];
+    c.g.list.forEach((t, k) => {   // live and newest sessions sit nearest the hub
+      const rr = c.hub + 12 + STEP * Math.sqrt(k + 0.5), a = k * GOLD, x = c.x + Math.cos(a) * rr, y = c.y + Math.sin(a) * rr, st = pstate(t);
+      g.append(sv("line", { x1: c.x, y1: c.y, x2: x, y2: y }));
+      const node = sv("circle", { cx: x, cy: y, r: isLive(t) ? 6.5 : st === "old" ? 3.4 : 4.8, style: `fill: var(--${PCOLOR[st]})` });
+      node.addEventListener("mousemove", (e) => {
+        const r = wrap.getBoundingClientRect();
+        tip.hidden = false;
+        tip.replaceChildren(document.createTextNode(sName(t).slice(0, 140)), el("small", null, `${PLABEL[st]} · ${short(U(t))} · ${c.g.project}`));
+        tip.style.left = Math.max(0, Math.min(e.clientX - r.left + 14, r.width - 290)) + "px";
+        tip.style.top = (e.clientY - r.top + 14) + "px";
+      });
+      node.addEventListener("mouseleave", () => { tip.hidden = true; });
+      dots.push(node);
+      if (st === "needs_input") dots.push(sv("circle", { cx: x, cy: y, r: 10.5, fill: "none", "stroke-width": 1.5, style: "stroke: var(--wait)" }));
+    });
+    g.append(...dots);
+    g.append(c.g.project === NONE
+      ? sv("circle", { cx: c.x, cy: c.y, r: c.hub, "stroke-dasharray": "3 3", "stroke-width": 1.5, style: "fill: var(--surface); stroke: var(--muted)" })
+      : sv("circle", { cx: c.x, cy: c.y, r: c.hub, style: `fill: var(--${c.g.project === selected ? "accent" : "muted"})` }));
+    g.append(sv("text", { x: c.x, y: c.y + c.R + 8, "text-anchor": "middle" }, c.g.project));
+    g.append(sv("text", { class: "c", x: c.x, y: c.y + c.R + 24, "text-anchor": "middle" }, `${c.g.active} active · ${c.g.list.length}`));
+    g.addEventListener("click", () => pick(c.g.project));
+    svg.append(g);
+  }
+  wrap.append(svg, tip);
+  return wrap;
+}
+
+function renderTimeline(gs) {
+  const now = Date.now();
+  const span = pRange ? pRange * H : Math.max(D, now - Math.min(...gs.flatMap((g) => g.list.map(S))));
+  const t0 = now - span, wrap = el("div", "tl"), cols = pRange === 168 ? 7 : 6;
+  const tick = (ms) => span <= H ? Math.round(ms / M) + "m ago" : span <= D ? Math.round(ms / H) + "h ago" : Math.round(ms / D) + "d ago";
+  const axis = el("div", "axis");
+  for (let i = 0; i <= cols; i++) {
+    const s = el("span", null, i === cols ? "now" : tick(span * (1 - i / cols)));
+    s.style.left = (i / cols * 100) + "%";
+    axis.append(s);
+  }
+  wrap.append(el("span"), axis);
+  for (const g of gs) {
+    const list = [...g.list].sort((a, b) => S(a) - S(b));
+    const btn = el("button", "name" + (g.project === selected ? " sel" : ""), g.project);
+    btn.append(el("small", null, String(list.length)));
+    btn.addEventListener("click", () => pick(g.project));
+    const track = el("div", "track"), ends = [];
+    track.style.backgroundSize = (100 / cols) + "% 100%";
+    for (const t of list) {
+      const s = Math.max(S(t), t0), e = Math.max(s, isLive(t) ? now : U(t));
+      let lane = ends.findIndex((x) => x <= s);   // stack sessions that ran at the same time, up to 4 rows
+      if (lane < 0) lane = ends.length < 4 ? ends.length : 0;
+      ends[lane] = e;
+      const b = el("i", "tbar s-" + pstate(t));
+      b.style.left = ((s - t0) / span * 100) + "%";
+      b.style.width = ((e - s) / span * 100) + "%";
+      b.style.top = (5 + lane * 11) + "px";
+      b.title = `${sName(t).slice(0, 140)} · ${PLABEL[pstate(t)]} · ${short(U(t))}`;
+      track.append(b);
+    }
+    track.style.height = (Math.max(1, ends.length) * 11 + 9) + "px";
+    wrap.append(btn, track);
+  }
+  return wrap;
+}
+
+async function setManual(t, v) {
+  t.project_manual = v;
+  forcePanel = true; render();
+  if (DEMO) return;
+  const { error } = await sb.from("ai_tasks").update({ project_manual: v }).eq("id", t.id);
+  if (error) { panelErr = "The change was not saved: " + error.message; forcePanel = true; load(); }
+}
+async function loadRules() {
+  if (DEMO) { rulesReady = true; return; }
+  const { data, error } = await sb.from("ai_project_rules").select("*").order("position").order("created_at");
+  rulesReady = !error;
+  rules = error ? [] : data;
+}
+async function addRule(r) {
+  const row = { ...r, position: rules.reduce((m, x) => Math.max(m, x.position || 0), 0) + 1 };
+  if (DEMO) { rules.push({ id: "demo" + Math.random(), ...row }); return null; }
+  const { data, error } = await sb.from("ai_project_rules").insert(row).select().single();
+  if (error) return error.message;
+  if (!rules.some((x) => x.id === data.id)) rules.push(data);
+  return null;
+}
+async function removeRule(id) {
+  rules = rules.filter((x) => x.id !== id);
+  forcePanel = true; render();
+  if (DEMO) return;
+  const { error } = await sb.from("ai_project_rules").delete().eq("id", id);
+  if (error) { panelErr = "The rule was not removed: " + error.message; await loadRules(); forcePanel = true; render(); }
+}
+
+function sessionCard(t, projects) {
+  const c = el("div", "ses"), h = el("div", "h"), d = el("i", "dot s-" + pstate(t));
+  d.title = PLABEL[pstate(t)];
+  h.append(d, el("strong", null, sName(t)), el("span", "meta mono", short(U(t))));
+  c.append(h);
+  if (t.summary) c.append(el("p", null, t.summary));
+  c.append(el("div", "meta", [t.source, t.account, t.machine].filter(Boolean).join(" · ")));
+  const f = el("div", "f");
+  f.append(el("span", "via", t._via));
+  if (rulesReady) {
+    const sel = el("select");
+    sel.setAttribute("aria-label", "Move this session to a project");
+    sel.append(new Option("Move to…", ""), ...projects.filter((p) => p !== t._p && p !== NONE).map((p) => new Option(p, p)));
+    if (t.project_manual) sel.append(new Option("Clear my choice", "__clear"));
+    sel.addEventListener("change", () => { if (sel.value) setManual(t, sel.value === "__clear" ? null : sel.value); });
+    f.append(sel);
+  }
+  c.append(f);
+  return c;
+}
+function renderProjectPanel(gs) {
+  const p = $("panel"), g = gs.find((x) => x.project === selected);
+  p.replaceChildren();
+  if (panelErr) { p.append(el("div", "err", panelErr)); panelErr = ""; }
+  if (!g) {
+    p.append(el("h4", null, "Select a project"), el("div", "meta", "Select a lane, a hub or a timeline row to see its sessions."));
+    const how = el("ol");
+    for (const s of ["Your choice for one session", "The project that a task sends with its report", "Project rules, from top to bottom", "The folder name, for sessions outside the home folder", "No match: the session goes to Unsorted"]) how.append(el("li", null, s));
+    p.append(el("div", "meta", "A session gets its project in this order:"), how);
+    if (rulesReady) {
+      const b = el("button", "ghost", "Open project rules");
+      b.addEventListener("click", act(() => { panelMode = "rules"; }));
+      p.append(b);
+    }
+    return;
+  }
+  p.append(el("h4", null, g.project), el("div", "meta", `${g.active} active · ${g.list.length} sessions · last activity ${ago(new Date(g.latest).toISOString())}`));
+  if (g.project === NONE && rulesReady) {
+    const b = el("button", "primary small", "Add a rule for these");
+    b.style.margin = "10px 0 4px";
+    b.addEventListener("click", act(() => { panelMode = "rules"; }));
+    p.append(b);
+  }
+  const projects = [...new Set([...gs.map((x) => x.project), ...rules.map((r) => r.project)])].sort();
+  for (const t of g.list.slice(0, 40)) p.append(sessionCard(t, projects));
+  if (g.list.length > 40) p.append(el("div", "more", `+${g.list.length - 40} more sessions`));
+}
+function renderRulesPanel(gs) {
+  const p = $("panel");
+  p.replaceChildren(el("h4", null, "Project rules"), el("div", "meta", "The first rule that matches a session sets its project. Rules apply to old and new sessions."));
+  if (panelErr) { p.append(el("div", "err", panelErr)); panelErr = ""; }
+  const listBox = el("div");
+  listBox.style.marginTop = "10px";
+  if (!rules.length) listBox.append(el("div", "meta", "No rules yet."));
+  for (const rule of rules) {
+    const row = el("div", "rule"), txt = el("span"), rm = el("button", null, "Remove");
+    txt.append(rule.field === "folder" ? "Folder contains " : "Prompt or title has ", el("code", null, rule.match), " → ", el("strong", null, rule.project));
+    rm.addEventListener("click", () => removeRule(rule.id));
+    row.append(txt, rm);
+    listBox.append(row);
+  }
+  const form = el("form", "rform"), field = el("select"), match = el("input"), proj = el("input"), dl = el("datalist");
+  const hint = el("div", "meta"), err = el("div", "err"), add = el("button", "primary small", "Add rule");
+  field.append(new Option("Prompt or title has the words", "words"), new Option("Folder path contains", "folder"));
+  field.value = draft.field; match.value = draft.match; proj.value = draft.project;
+  match.placeholder = "voice recorder"; proj.placeholder = "Voice Recorder Device";
+  dl.id = "projList"; proj.setAttribute("list", "projList");
+  for (const name of new Set([...gs.map((g) => g.project), ...rules.map((r) => r.project)])) if (name !== NONE) dl.append(new Option(name));
+  const lab = (text, node) => { const l = el("label", null, text); l.append(node); return l; };
+  const preview = () => {
+    Object.assign(draft, { field: field.value, match: match.value, project: proj.value });
+    err.textContent = "";
+    const hits = lastShown.filter((t) => ruleHits(draft, t));
+    hint.textContent = match.value.trim() ? `Matches ${hits.length} sessions. ${hits.filter((t) => t._p === NONE).length} of them are unsorted now.` : "Type a word or a folder name to see the matches.";
+  };
+  field.addEventListener("change", preview);
+  match.addEventListener("input", preview);
+  proj.addEventListener("input", preview);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const r = { field: field.value, match: match.value.trim(), project: proj.value.trim() };
+    if (!r.match) { err.textContent = "Enter the text to match."; return; }
+    if (!r.project) { err.textContent = "Enter a project name."; return; }
+    add.disabled = true;
+    const fail = await addRule(r);
+    add.disabled = false;
+    if (fail) { err.textContent = "The rule was not saved: " + fail; return; }
+    Object.assign(draft, { match: "", project: "" });
+    forcePanel = true; selected = r.project; panelMode = "project"; render();
+  });
+  add.type = "submit";
+  form.append(lab("When", field), lab("Text to match", match), lab("Send the session to project", proj), dl, hint, err, add);
+  const back = el("button", "ghost", "Back to projects");
+  back.type = "button"; back.style.marginTop = "12px";
+  back.addEventListener("click", act(() => { panelMode = "project"; }));
+  p.append(listBox, form, back);
+  preview();
+}
+
+function seg(box, items, current, onPick) {
+  box.replaceChildren(...items.map(([v, label]) => {
+    const b = el("button", null, label);
+    b.setAttribute("aria-pressed", String(v === current));
+    b.addEventListener("click", () => onPick(v));
+    return b;
+  }));
+}
+function renderProjects(shown) {
+  lastShown = shown;
+  const { gs, total } = projGroups(shown);
+  if (selected && !gs.some((g) => g.project === selected)) { selected = null; forcePanel = true; }
+  $("projCount").textContent = `· ${gs.filter((g) => g.project !== NONE).length} projects · ${total} of ${shown.length} sessions`;
+  seg($("viewSeg"), VIEWS, pView, act((v) => { pView = v; pref.set("ai.view", v); }));
+  seg($("rangeSeg"), RANGES, pRange, act((v) => { pRange = v; pref.set("ai.range", v); }));
+  $("rulesBtn").hidden = !rulesReady;
+
+  const un = gs.find((g) => g.project === NONE), box = $("unsorted");
+  box.hidden = !un;
+  if (un) {
+    const b = el("button", "ghost", rulesReady ? "Sort them" : "Show them");
+    b.addEventListener("click", act(() => { selected = NONE; panelMode = "project"; }));
+    box.replaceChildren(el("span", null, `${un.list.length} ${un.list.length === 1 ? "session has" : "sessions have"} no project.`), b);
+  }
+
+  $("pview").replaceChildren(!gs.length ? el("div", "empty", shown.length ? "No sessions in this time range." : "No sessions reported yet.")
+    : pView === "map" ? renderMap(gs) : pView === "timeline" ? renderTimeline(gs) : renderLanes(gs));
+  $("plegend").replaceChildren(...Object.keys(PRANK).map((k) => { const s = el("span"); s.append(el("i", "dot s-" + k), PLABEL[k]); return s; }));
+
+  // Live updates re-render often. Leave the panel alone while a field in it has focus, unless a click asked for the change.
+  const p = $("panel");
+  if (forcePanel || !p.contains(document.activeElement)) {
+    const y = p.scrollTop;
+    panelMode === "rules" && rulesReady ? renderRulesPanel(gs) : renderProjectPanel(gs);
+    p.scrollTop = y;
+  }
+  forcePanel = false;
+}
+
+// Sample rows for a local check: http://localhost:<port>/index.html?demo (never active on the live site).
+function demoTasks() {
+  let seed = 7;
+  const r = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296, now = Date.now(), iso = (ms) => new Date(ms).toISOString();
+  const G = [
+    ["C:\\Users\\Dexter\\dropbox\\tracework", 30, ["Rewrite the pricing page copy", "Fix the lead scraper pagination", "Draft onboarding email 3"]],
+    ["C:\\Users\\Dexter\\z-image", 24, ["Retouch batch for episode 4", "Add pose library filter", "Fix queue stall after restart"]],
+    ["G:\\My Drive\\Projects\\manwha", 26, ["Run review for episode 4", "Build the craft studio set", "Storyboard episode 5 scene 2"]],
+    ["C:\\Users\\Dexter", 14, ["Fix the Wan queue timeout", "Check the voice recorder BOM", "Voice recorder firmware notes", "WordPress plugin estimate screen", "Compare phone plans"]],
+    [null, 18, ["Morning brief", "Inbox triage", "Regulatory digest"]],
+  ];
+  const m = new Map();
+  G.forEach(([cwd, n, names], gi) => {
+    for (let i = 0; i < n; i++) {
+      const age = (0.06 + Math.pow(r(), 1.8) * 30) * D, dur = (5 + r() * 90) * M;
+      let status = r() < 0.08 ? "failed" : "done", upd = now - age, st = upd - dur, summary = null;
+      if (i === 0 && gi < 4) { status = "running"; upd = now - 2 * M; st = now - (20 + gi * 15) * M; }
+      if (i === 1 && gi < 2) { status = "needs_input"; upd = now - 12 * M; st = now - 80 * M; summary = "Approve the next step."; }
+      const id = `demo-${gi}-${i}`;
+      m.set(id, { id, source: cwd ? "claude-code" : "scheduled", account: "personal", machine: cwd ? "desktop" : "cowork", session_id: id, cwd,
+        prompt: cwd ? names[i % names.length] : null, title: cwd ? base(cwd) : names[i % names.length], status, summary,
+        started_at: iso(st), updated_at: iso(upd), project: null, project_manual: null });
+    }
+  });
+  return m;
+}
+
 function render() {
-  const all = [...tasks.values()].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  const all =[...tasks.values()].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   fillSelect($("fSource"), [...new Set(all.map((t) => t.source).filter(Boolean))].sort(), "All sources");
   fillSelect($("fAccount"), [...new Set(all.map((t) => t.account).filter(Boolean))].sort(), "All accounts");
   const src = $("fSource").value, acc = $("fAccount").value, q = $("fSearch").value.trim().toLowerCase();
@@ -403,6 +880,7 @@ function render() {
     return e;
   }) : [el("div", "empty", "No activity yet.")]));
 
+  renderProjects(shown);
   document.title = needs.length ? `(${needs.length}) AI Tasks` : "AI Tasks";
 }
 
@@ -426,14 +904,24 @@ function subscribe() {
       render();
     })
     .subscribe((status) => setLive(status === "SUBSCRIBED"));
+  // Rules get their own channel, so that a problem there cannot stop the task feed.
+  if (rulesChannel) { sb.removeChannel(rulesChannel); rulesChannel = null; }
+  if (rulesReady) rulesChannel = sb.channel("rules-feed")
+    .on("postgres_changes", { event: "*", schema: "public", table: "ai_project_rules" }, async () => { await loadRules(); render(); })
+    .subscribe();
 }
 
 async function start(session) {
   $("login").hidden = !!session;
   $("app").hidden = !session;
-  if (!session) { if (channel) { sb.removeChannel(channel); channel = null; } return; }
+  if (!session) {
+    if (channel) { sb.removeChannel(channel); channel = null; }
+    if (rulesChannel) { sb.removeChannel(rulesChannel); rulesChannel = null; }
+    return;
+  }
   const { data: owner } = await sb.from("ai_dashboard_owners").select("user_id").maybeSingle();
   $("notOwner").hidden = !!owner;
+  await loadRules();
   await load();
   subscribe();
 }
@@ -454,9 +942,14 @@ $("signout").addEventListener("click", () => sb.auth.signOut());
 $("fSource").addEventListener("change", render);
 $("fAccount").addEventListener("change", render);
 $("fSearch").addEventListener("input", render);
+$("rulesBtn").addEventListener("click", act(() => { panelMode = panelMode === "rules" ? "project" : "rules"; }));
 
 let signedIn = null;
-sb.auth.onAuthStateChange((_event, session) => {
+if (DEMO) {
+  signedIn = true; rulesReady = true; tasks = demoTasks();
+  $("app").hidden = false; $("livetxt").textContent = "demo data";
+  render();
+} else sb.auth.onAuthStateChange((_event, session) => {
   const now = !!session;
   if (now === signedIn) return;      // ignore token refreshes
   signedIn = now;
@@ -465,7 +958,7 @@ sb.auth.onAuthStateChange((_event, session) => {
 
 // Refresh relative times and stale flags; reload when the tab comes back to the foreground.
 setInterval(() => { if (signedIn) render(); }, 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && signedIn) load(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && signedIn && !DEMO) load(); });
 </script>
 </body>
 </html>
