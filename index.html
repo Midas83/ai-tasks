@@ -610,8 +610,13 @@ function renderMap(gs) {
   return wrap;
 }
 
-function renderTimeline(gs) {
+function renderTimeline(all) {
   const now = Date.now();
+  // The timeline shows only work with an update inside the selected range.
+  // Sessions that went quiet before the range starts (for example "No update 60m+") are left out, and so are projects with none left.
+  const from = pRange ? now - pRange * H : 0;
+  const gs = all.map((g) => ({ ...g, list: g.list.filter((t) => U(t) >= from) })).filter((g) => g.list.length);
+  if (!gs.length) return el("div", "empty", "No session had an update in this time range.");
   const span = pRange ? pRange * H : Math.max(D, now - Math.min(...gs.flatMap((g) => g.list.map(S))));
   const t0 = now - span, wrap = el("div", "tl"), cols = pRange === 168 ? 7 : 6;
   const tick = (ms) => span <= H ? Math.round(ms / M) + "m ago" : span <= D ? Math.round(ms / H) + "h ago" : Math.round(ms / D) + "d ago";
@@ -630,7 +635,8 @@ function renderTimeline(gs) {
     const track = el("div", "track"), ends = [];
     track.style.backgroundSize = (100 / cols) + "% 100%";
     for (const t of list) {
-      const s = Math.max(S(t), t0), e = Math.max(s, isLive(t) ? now : U(t));
+      // A quiet ("stale") session ends at its last update, not at "now".
+      const s = Math.max(S(t), t0), e = Math.max(s, isLive(t) && pstate(t) !== "stale" ? now : U(t));
       let lane = ends.findIndex((x) => x <= s);   // stack sessions that ran at the same time, up to 4 rows
       if (lane < 0) lane = ends.length < 4 ? ends.length : 0;
       ends[lane] = e;
