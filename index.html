@@ -275,6 +275,10 @@
         <input id="fSearch" type="search" placeholder="Find a job" aria-label="Find a job">
         <select id="fSource" aria-label="Source"><option value="">All sources</option></select>
         <select id="fAccount" aria-label="Account"><option value="">All accounts</option></select>
+        <select id="fAge" aria-label="Hide jobs older than">
+          <option value="1">Last 24 hours</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option><option value="0">All time</option>
+        </select>
       </div>
     </div>
     <div class="jobs" id="jobs"></div>
@@ -313,7 +317,6 @@ const TILES = [
   { key: "stale", label: "No update 60m+", color: "var(--stale)" },
   { key: "failed", label: "Failed, last 24h", color: "var(--bad)" },
 ];
-const RANK = { needs_input: 0, failed: 1, stale: 2, running: 3, done: 4 };
 
 function ago(iso) {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
@@ -866,9 +869,14 @@ function render() {
   if (stateFilter === "failed") list = list.filter((j) => j.runs.some(failedRecently));
   else if (stateFilter === "needs_input") list = list.filter((j) => j.runs.some((t) => t.status === "needs_input"));
   else if (stateFilter) list = list.filter((j) => j.runs.some((t) => view(t) === stateFilter));
-  list.sort((a, b) => (RANK[a.v] ?? 5) - (RANK[b.v] ?? 5) || Date.parse(b.latest.updated_at) - Date.parse(a.latest.updated_at));
+  // Old jobs drop out of the list. A job that waits for input always stays. A count tile shows all of its jobs.
+  const days = +$("fAge").value, cut = Date.now() - days * D, matched = list.length;
+  if (days && !stateFilter) list = list.filter((j) => j.v === "needs_input" || Date.parse(j.latest.updated_at) >= cut);
+  const hidden = matched - list.length;
+  // Newest first. Only a job that waits for input goes above the others.
+  list.sort((a, b) => (b.v === "needs_input") - (a.v === "needs_input") || Date.parse(b.latest.updated_at) - Date.parse(a.latest.updated_at));
 
-  $("jobCount").textContent = `· ${list.length} of ${jobs.length}`;
+  $("jobCount").textContent = `· ${list.length} of ${jobs.length}` + (hidden ? ` · ${hidden} older hidden` : "");
   $("jobs").replaceChildren(...(list.length ? list.map(jobRow)
     : [el("div", "empty", jobs.length ? "No jobs match these filters." : "No runs reported yet.")]));
 
@@ -945,6 +953,8 @@ $("loginForm").addEventListener("submit", async (e) => {
 $("signout").addEventListener("click", () => sb.auth.signOut());
 $("fSource").addEventListener("change", render);
 $("fAccount").addEventListener("change", render);
+$("fAge").value = String(pref.get("ai.jobAge", 7));
+$("fAge").addEventListener("change", () => { pref.set("ai.jobAge", +$("fAge").value); render(); });
 $("fSearch").addEventListener("input", render);
 $("rulesBtn").addEventListener("click", act(() => { panelMode = panelMode === "rules" ? "project" : "rules"; }));
 
