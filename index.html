@@ -101,7 +101,7 @@
   .job { border-bottom: 1px solid var(--line); }
   .job:last-child { border-bottom: 0; }
   .jrow { width: 100%; border: 0; background: transparent; text-align: left; display: grid;
-    grid-template-columns: minmax(0, 1fr) auto 58px 76px 16px; gap: 16px; align-items: center; padding: 12px 16px; }
+    grid-template-columns: minmax(0, 1fr) auto 64px 58px 76px 16px; gap: 16px; align-items: center; padding: 12px 16px; }
   .jrow:hover { background: color-mix(in srgb, var(--sunk) 60%, transparent); }
   .jname { min-width: 0; }
   .jname strong { font-weight: 500; display: block; overflow-wrap: anywhere; }
@@ -115,6 +115,8 @@
   @keyframes breathe { 50% { opacity: .45; } }
   .rate { font: 500 13px var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
   .rate.warn { color: var(--bad); }
+  .tok { font: 12.5px var(--mono); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tok.none { color: var(--faint); }
   .last { font: 12.5px var(--mono); color: var(--muted); text-align: right; }
   .chev { color: var(--faint); transition: transform .15s; font-size: 12px; }
   .job.open .chev { transform: rotate(90deg); }
@@ -127,7 +129,7 @@
   .pill.stale { color: var(--stale); background: color-mix(in srgb, var(--stale) 14%, transparent); }
   .hist { display: none; padding: 2px 16px 14px; }
   .job.open .hist { display: block; }
-  .run { display: grid; grid-template-columns: 112px 104px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 13.5px; align-items: baseline; }
+  .run { display: grid; grid-template-columns: 112px 104px 64px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 13.5px; align-items: baseline; }
   .run time { font: 12.5px var(--mono); color: var(--muted); }
   .run p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .run p.none { color: var(--faint); }
@@ -222,9 +224,9 @@
     .tile:nth-child(2) { border-right: 0; }
     .tile:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
     .jrow { grid-template-columns: minmax(0, 1fr) auto 14px; grid-template-areas: "n r c" "t l c"; gap: 6px 12px; }
-    .jname { grid-area: n; } .rate { grid-area: r; } .chev { grid-area: c; } .ticks { grid-area: t; } .last { grid-area: l; }
+    .jrow .tok { display: none; } .jname { grid-area: n; } .rate { grid-area: r; } .chev { grid-area: c; } .ticks { grid-area: t; } .last { grid-area: l; }
     .tk { width: 8px; height: 16px; }
-    .run { grid-template-columns: 1fr auto; } .run p { grid-column: 1 / -1; }
+    .run { grid-template-columns: 1fr auto auto; } .run p { grid-column: 1 / -1; }
     .filters { width: 100%; } .filters input { width: 100%; } .filters select { flex: 1 1 120px; }
   }
   @media (prefers-reduced-motion: reduce) { .live.on::after, .tk.running { animation: none; } }
@@ -345,6 +347,29 @@ function el(tag, cls, text) {
 }
 const pill = (v) => el("span", "pill " + v, LABEL[v] || v);
 const jobName = (t) => t.title || t.source || "Untitled";
+// Token counts. Sessions that sent none (scheduled tasks, Cowork, older rows) count as 0 and show "–".
+const TOKFMT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const fmtTok = (n) => TOKFMT.format(n);
+const tokOf = (t) => Number(t.tokens_total) || 0;
+const tokSum = (list) => list.reduce((a, t) => a + tokOf(t), 0);
+function tokTip(list) {
+  const withTok = list.filter((t) => t.tokens_total != null);
+  if (!withTok.length) return "No token data. Only Claude Code sessions and Codex runs send token counts.";
+  const k = (f) => withTok.reduce((a, t) => a + (Number(t[f]) || 0), 0);
+  const lines = [`${k("tokens_total").toLocaleString("en-US")} tokens`];
+  if (withTok.some((t) => t.tokens_output != null)) lines.push(`Input ${k("tokens_input").toLocaleString("en-US")} · Output ${k("tokens_output").toLocaleString("en-US")}`,
+    `Cache read ${k("tokens_cache_read").toLocaleString("en-US")} · Cache write ${k("tokens_cache_write").toLocaleString("en-US")}`);
+  const models = [...new Set(withTok.map((t) => t.model).filter(Boolean))];
+  if (models.length) lines.push(models.join(", "));
+  if (withTok.length < list.length) lines.push(`${list.length - withTok.length} of ${list.length} sessions sent no token data`);
+  return lines.join("\n");
+}
+function tokEl(list, cls = "tok") {
+  const n = tokSum(list), e = el("span", cls + (n ? "" : " none"), n ? fmtTok(n) : "–");
+  e.title = tokTip(list);
+  return e;
+}
+const tokText = (list) => { const n = tokSum(list); return n ? ` · ${fmtTok(n)} tok` : ""; };
 const failedRecently = (t) => t.status === "failed" && Date.now() - Date.parse(t.updated_at) < D;
 
 function fillSelect(sel, values, first) {
@@ -436,13 +461,13 @@ function jobRow(j) {
   const rate = el("span", "rate" + (pct != null && pct < 80 ? " warn" : ""), pct == null ? "–" : pct + "%");
   rate.title = `${ok} of ${finished.length} finished runs succeeded`;
 
-  row.append(name, ticks, rate, el("span", "last", ago(j.latest.updated_at)), el("span", "chev", "▶"));
+  row.append(name, ticks, tokEl(j.runs), rate, el("span", "last", ago(j.latest.updated_at)), el("span", "chev", "▶"));
   row.addEventListener("click", () => { isOpen ? openJobs.delete(j.title) : openJobs.add(j.title); render(); });
 
   const hist = el("div", "hist");
   for (const t of j.runs.slice(0, 6)) {
     const r = el("div", "run");
-    r.append(el("time", null, when.format(new Date(t.updated_at))), pill(view(t)),
+    r.append(el("time", null, when.format(new Date(t.updated_at))), pill(view(t)), tokEl([t]),
       el("p", t.summary ? null : "none", t.summary || "No summary yet."));
     hist.append(r);
   }
@@ -539,7 +564,9 @@ function renderLanes(gs) {
   for (const g of gs) {
     const lane = el("article", "lane" + (g.project === selected ? " sel" : "") + (g.project === NONE ? " none" : ""));
     const head = el("button", "lhead"), top = el("div", "top");
-    top.append(el("strong", null, g.project), el("span", "meta mono", `${g.active} active · ${g.list.length}`));
+    const lm = el("span", "meta mono", `${g.active} active · ${g.list.length}${tokText(g.list)}`);
+    lm.title = tokTip(g.list);
+    top.append(el("strong", null, g.project), lm);
     const mix = el("div", "mix");
     for (const k of Object.keys(PRANK)) {
       const n = g.list.filter((t) => pstate(t) === k).length;
@@ -553,9 +580,9 @@ function renderLanes(gs) {
     head.addEventListener("click", () => pick(g.project));
     const rows = el("div", "lrows");
     for (const t of g.list.slice(0, 5)) {
-      const row = el("div", "srow"), d = el("i", "dot s-" + pstate(t));
+      const row = el("div", "srow"), d = el("i", "dot s-" + pstate(t)), tk = tokOf(t);
       d.title = PLABEL[pstate(t)];
-      row.append(d, el("span", "t", sName(t)), el("span", "a", short(U(t))));
+      row.append(d, el("span", "t", sName(t)), el("span", "a", (tk ? fmtTok(tk) + " · " : "") + short(U(t))));
       rows.append(row);
     }
     if (g.list.length > 5) rows.append(el("div", "more", `+${g.list.length - 5} more sessions`));
@@ -596,7 +623,7 @@ function renderMap(gs) {
       node.addEventListener("mousemove", (e) => {
         const r = wrap.getBoundingClientRect();
         tip.hidden = false;
-        tip.replaceChildren(document.createTextNode(sName(t).slice(0, 140)), el("small", null, `${PLABEL[st]} · ${short(U(t))} · ${c.g.project}`));
+        tip.replaceChildren(document.createTextNode(sName(t).slice(0, 140)), el("small", null, `${PLABEL[st]} · ${short(U(t))} · ${c.g.project}${tokText([t])}`));
         tip.style.left = Math.max(0, Math.min(e.clientX - r.left + 14, r.width - 290)) + "px";
         tip.style.top = (e.clientY - r.top + 14) + "px";
       });
@@ -609,7 +636,7 @@ function renderMap(gs) {
       ? sv("circle", { cx: c.x, cy: c.y, r: c.hub, "stroke-dasharray": "3 3", "stroke-width": 1.5, style: "fill: var(--surface); stroke: var(--muted)" })
       : sv("circle", { cx: c.x, cy: c.y, r: c.hub, style: `fill: var(--${c.g.project === selected ? "accent" : "muted"})` }));
     g.append(sv("text", { x: c.x, y: c.y + c.R + 8, "text-anchor": "middle" }, c.g.project));
-    g.append(sv("text", { class: "c", x: c.x, y: c.y + c.R + 24, "text-anchor": "middle" }, `${c.g.active} active · ${c.g.list.length}`));
+    g.append(sv("text", { class: "c", x: c.x, y: c.y + c.R + 24, "text-anchor": "middle" }, `${c.g.active} active · ${c.g.list.length}${tokText(c.g.list)}`));
     g.addEventListener("click", () => pick(c.g.project));
     svg.append(g);
   }
@@ -637,7 +664,8 @@ function renderTimeline(all) {
   for (const g of gs) {
     const list = [...g.list].sort((a, b) => S(a) - S(b));
     const btn = el("button", "name" + (g.project === selected ? " sel" : ""), g.project);
-    btn.append(el("small", null, String(list.length)));
+    btn.append(el("small", null, String(list.length) + tokText(list)));
+    btn.title = tokTip(list);
     btn.addEventListener("click", () => pick(g.project));
     const track = el("div", "track"), ends = [];
     track.style.backgroundSize = (100 / cols) + "% 100%";
@@ -651,7 +679,7 @@ function renderTimeline(all) {
       b.style.left = ((s - t0) / span * 100) + "%";
       b.style.width = ((e - s) / span * 100) + "%";
       b.style.top = (8 + lane * 19) + "px";
-      b.title = `${sName(t).slice(0, 140)} · ${PLABEL[pstate(t)]} · ${short(U(t))}`;
+      b.title = `${sName(t).slice(0, 140)} · ${PLABEL[pstate(t)]} · ${short(U(t))}${tokText([t])}`;
       track.append(b);
     }
     track.style.height = (Math.max(1, ends.length) * 19 + 14) + "px";
@@ -692,7 +720,9 @@ async function removeRule(id) {
 function sessionCard(t, projects) {
   const c = el("div", "ses"), h = el("div", "h"), d = el("i", "dot s-" + pstate(t));
   d.title = PLABEL[pstate(t)];
-  h.append(d, el("strong", null, sName(t)), el("span", "meta mono", short(U(t))));
+  const sm = el("span", "meta mono", (tokOf(t) ? fmtTok(tokOf(t)) + " tok · " : "") + short(U(t)));
+  sm.title = tokTip([t]);
+  h.append(d, el("strong", null, sName(t)), sm);
   c.append(h);
   if (t.summary) c.append(el("p", null, t.summary));
   c.append(el("div", "meta", [t.source, t.account, t.machine].filter(Boolean).join(" · ")));
@@ -725,7 +755,7 @@ function renderProjectPanel(gs) {
     }
     return;
   }
-  p.append(el("h4", null, g.project), el("div", "meta", `${g.active} active · ${g.list.length} sessions · last activity ${ago(new Date(g.latest).toISOString())}`));
+  p.append(el("h4", null, g.project), el("div", "meta", `${g.active} active · ${g.list.length} sessions${tokText(g.list)} · last activity ${ago(new Date(g.latest).toISOString())}`));
   if (g.project === NONE && rulesReady) {
     const b = el("button", "primary small", "Add a rule for these");
     b.style.margin = "10px 0 4px";
@@ -855,7 +885,9 @@ function demoTasks() {
       const id = `demo-${gi}-${i}`;
       m.set(id, { id, source: cwd ? "claude-code" : "scheduled", account: "personal", machine: cwd ? "desktop" : "cowork", session_id: id, cwd,
         topic: cwd ? names[i % names.length] : null, title: cwd ? `${base(cwd)} - ${names[i % names.length]}` : names[i % names.length], status, summary,
-        started_at: iso(st), updated_at: iso(upd), project: null, project_manual: null });
+        started_at: iso(st), updated_at: iso(upd), project: null, project_manual: null,
+        ...(cwd ? (() => { const o = Math.round(2e3 + r() * 6e4), cr = Math.round(o * (40 + r() * 80)), cw = Math.round(cr / 12), i = Math.round(50 + r() * 400);
+          return { tokens_input: i, tokens_output: o, tokens_cache_read: cr, tokens_cache_write: cw, tokens_total: i + o + cr + cw, model: "claude-opus-5-5" }; })() : {}) });
     }
   });
   return m;
