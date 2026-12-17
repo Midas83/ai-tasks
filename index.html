@@ -156,7 +156,7 @@
   .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   .unsorted { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; font-size: 14px;
     background: color-mix(in srgb, var(--accent) 7%, var(--surface)); border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); }
-  .playout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+  .playout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
   .stage { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
   .s-needs_input { background: var(--wait); } .s-running { background: var(--run); } .s-done { background: var(--ok); }
@@ -183,16 +183,23 @@
   .hub line { stroke: var(--line); stroke-width: 1; }
   .tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 12.5px; padding: 6px 9px; border-radius: 7px; max-width: 280px; z-index: 2; }
   .tip small { display: block; opacity: .75; }
-  .tl { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 0 12px; align-items: center; }
-  .tl .name { border: 0; background: none; text-align: left; padding: 6px 0; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tl { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 0 14px; align-items: center; }
+  .tl .name { border: 0; background: none; text-align: left; padding: 8px 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tl .name.sel { color: var(--accent); font-weight: 600; }
   .tl .name small { color: var(--faint); font: 12px var(--mono); margin-left: 6px; }
   .track { position: relative; border-top: 1px solid var(--line); background-image: linear-gradient(to right, var(--line) 1px, transparent 1px); }
-  .tbar { position: absolute; height: 8px; border-radius: 2px; min-width: 3px; }
-  .axis { position: relative; height: 20px; font: 11.5px var(--mono); color: var(--faint); }
+  .tbar { position: absolute; height: 14px; border-radius: 3px; min-width: 4px; }
+  .axis { position: relative; height: 24px; font: 12.5px var(--mono); color: var(--faint); }
   .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
   .axis span:first-child { transform: none; } .axis span:last-child { transform: translateX(-100%); }
-  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; overflow: auto; z-index: 20;
+    position: fixed; top: 12px; right: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px));
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .18); transform: translateX(calc(100% + 24px)); visibility: hidden; transition: transform .2s ease, visibility .2s; }
+  .panel.open { transform: none; visibility: visible; }
+  .panel .pclose { float: right; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); padding: 2px 4px; margin: -4px -4px 0 8px; }
+  .iconbtn { display: inline-flex; align-items: center; gap: 6px; }
+  .iconbtn svg { width: 16px; height: 16px; }
+  .iconbtn[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   .panel h4 { margin: 0 0 2px; font-size: 16px; font-weight: 600; }
   .panel ol { margin: 8px 0 12px; padding-left: 20px; color: var(--muted); font-size: 13.5px; }
   .ses { border-top: 1px dashed var(--line); padding: 9px 0; display: grid; gap: 4px; }
@@ -209,8 +216,7 @@
   .rform label { font-size: 12.5px; color: var(--muted); display: grid; gap: 3px; }
   .err { color: var(--bad); font-size: 12.5px; min-height: 1em; }
   .small { padding: 6px 12px; font-size: 13.5px; }
-  @media (max-width: 980px) { .playout { grid-template-columns: minmax(0, 1fr); } .panel { position: static; max-height: none; } }
-
+  
   @media (max-width: 640px) {
     .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tile:nth-child(2) { border-right: 0; }
@@ -257,6 +263,7 @@
         <div class="seg" id="rangeSeg" role="group" aria-label="Time range"></div>
         <div class="seg" id="viewSeg" role="group" aria-label="View"></div>
         <button class="ghost" id="rulesBtn">Project rules</button>
+        <button class="ghost iconbtn" id="panelBtn" title="Show project details" aria-label="Show project details" aria-pressed="false" aria-controls="panel"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M10 2.75v10.5"/></svg>Details</button>
       </div>
     </div>
     <div class="unsorted" id="unsorted" hidden></div>
@@ -458,7 +465,7 @@ const PLABEL = { needs_input: "Needs you", running: "Running", stale: "No update
 const PRANK = { needs_input: 0, failed: 1, stale: 2, running: 3, done: 4, old: 5 };
 const PCOLOR = { needs_input: "wait", running: "run", stale: "stale", failed: "bad", done: "ok", old: "old" };
 let pView = pref.get("ai.view", "lanes"), pRange = pref.get("ai.range", 168);
-let selected = null, panelMode = "project", forcePanel = true, panelErr = "", lastShown = [];
+let panelOpen = false, selected = null, panelMode = "project", forcePanel = true, panelErr = "", lastShown = [];
 let rules = [], rulesReady = false, rulesChannel = null;
 const draft = { field: "words", match: "", project: "" };
 
@@ -525,7 +532,7 @@ function projGroups(shown) {
   return { gs, total };
 }
 function act(fn) { return (...a) => { forcePanel = true; fn(...a); render(); }; }
-const pick = act((p) => { selected = selected === p && panelMode === "project" ? null : p; panelMode = "project"; });
+const pick = act((p) => { selected = selected === p && panelMode === "project" && panelOpen ? null : p; panelMode = "project"; panelOpen = !!selected; });
 
 function renderLanes(gs) {
   const wrap = el("div", "lanes");
@@ -643,11 +650,11 @@ function renderTimeline(all) {
       const b = el("i", "tbar s-" + pstate(t));
       b.style.left = ((s - t0) / span * 100) + "%";
       b.style.width = ((e - s) / span * 100) + "%";
-      b.style.top = (5 + lane * 11) + "px";
+      b.style.top = (8 + lane * 19) + "px";
       b.title = `${sName(t).slice(0, 140)} · ${PLABEL[pstate(t)]} · ${short(U(t))}`;
       track.append(b);
     }
-    track.style.height = (Math.max(1, ends.length) * 11 + 9) + "px";
+    track.style.height = (Math.max(1, ends.length) * 19 + 14) + "px";
     wrap.append(btn, track);
   }
   return wrap;
@@ -802,7 +809,7 @@ function renderProjects(shown) {
   box.hidden = !un;
   if (un) {
     const b = el("button", "ghost", rulesReady ? "Sort them" : "Show them");
-    b.addEventListener("click", act(() => { selected = NONE; panelMode = "project"; }));
+    b.addEventListener("click", act(() => { selected = NONE; panelMode = "project"; panelOpen = true; }));
     box.replaceChildren(el("span", null, `${un.list.length} ${un.list.length === 1 ? "session has" : "sessions have"} no project.`), b);
   }
 
@@ -815,8 +822,15 @@ function renderProjects(shown) {
   if (forcePanel || !p.contains(document.activeElement)) {
     const y = p.scrollTop;
     panelMode === "rules" && rulesReady ? renderRulesPanel(gs) : renderProjectPanel(gs);
+    const x = el("button", "pclose", "×");
+    x.title = "Close"; x.setAttribute("aria-label", "Close project details");
+    x.addEventListener("click", act(() => { panelOpen = false; }));
+    p.prepend(x);
     p.scrollTop = y;
   }
+  p.classList.toggle("open", panelOpen);
+  p.setAttribute("aria-hidden", String(!panelOpen));
+  $("panelBtn").setAttribute("aria-pressed", String(panelOpen));
   forcePanel = false;
 }
 
@@ -962,7 +976,9 @@ $("fAccount").addEventListener("change", render);
 $("fAge").value = String(pref.get("ai.jobAge", 7));
 $("fAge").addEventListener("change", () => { pref.set("ai.jobAge", +$("fAge").value); render(); });
 $("fSearch").addEventListener("input", render);
-$("rulesBtn").addEventListener("click", act(() => { panelMode = panelMode === "rules" ? "project" : "rules"; }));
+$("rulesBtn").addEventListener("click", act(() => { const on = panelOpen && panelMode === "rules"; panelMode = on ? "project" : "rules"; panelOpen = !on; }));
+$("panelBtn").addEventListener("click", act(() => { panelOpen = !panelOpen; }));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panelOpen) { panelOpen = false; forcePanel = true; render(); } });
 
 let signedIn = null;
 if (DEMO) {
